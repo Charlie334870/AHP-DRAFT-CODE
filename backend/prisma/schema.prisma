@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -66,8 +66,8 @@ model Shop {
   address     String?
   city        String?
   pincode     String?
-  latitude    Decimal? @db.Decimal(9, 6)
-  longitude   Decimal? @db.Decimal(9, 6)
+  latitude    Decimal?
+  longitude   Decimal?
   isActive    Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
   inventory   ShopInventory[]
@@ -89,6 +89,7 @@ model User {
   role          String    @default("CUSTOMER") // SHOP_OWNER, CUSTOMER, PLATFORM_ADMIN
   shopId        String?   @map("shop_id")
   shop          Shop?     @relation(fields: [shopId], references: [shopId])
+  passwordHash  String?   @map("password_hash")
   isActive      Boolean   @default(true) @map("is_active")
   createdAt     DateTime  @default(now()) @map("created_at")
   lastLoginAt   DateTime? @map("last_login_at")
@@ -111,8 +112,8 @@ model ShopInventory {
   inventoryId         String   @id @default(uuid()) @map("inventory_id")
   shopId              String   @map("shop_id")
   masterPartId        String   @map("master_part_id")
-  sellingPrice        Decimal  @map("selling_price") @db.Decimal(10, 2)
-  buyingPrice         Decimal? @map("buying_price") @db.Decimal(10, 2)
+  sellingPrice        Decimal  @map("selling_price")
+  buyingPrice         Decimal? @map("buying_price")
   stockQty            Int      @default(0) @map("stock_qty")
   reservedQty         Int      @default(0) @map("reserved_qty")
   minStockAlert       Int      @default(5) @map("min_stock_alert")
@@ -133,10 +134,10 @@ model Movement {
   inventoryId  String   @map("inventory_id")
   type         String   // PURCHASE, SALE, RETURN_IN, RETURN_OUT, DAMAGE, THEFT, ADJUSTMENT, OPENING
   qty          Int
-  unitPrice    Decimal? @map("unit_price") @db.Decimal(10, 2)
-  totalAmount  Decimal? @map("total_amount") @db.Decimal(10, 2)
-  gstAmount    Decimal? @map("gst_amount") @db.Decimal(10, 2)
-  profit       Decimal? @db.Decimal(10, 2)
+  unitPrice    Decimal? @map("unit_price")
+  totalAmount  Decimal? @map("total_amount")
+  gstAmount    Decimal? @map("gst_amount")
+  profit       Decimal?
   invoiceId    String?  @map("invoice_id")
   partyId      String?  @map("party_id")
   notes        String?
@@ -155,17 +156,17 @@ model Invoice {
   partyName     String?  @map("party_name")
   partyPhone    String?  @map("party_phone")
   partyGstin    String?  @map("party_gstin")
-  subtotal      Decimal  @db.Decimal(10, 2)
-  discountAmount Decimal @default(0) @map("discount_amount") @db.Decimal(10, 2)
-  taxableAmount Decimal  @map("taxable_amount") @db.Decimal(10, 2)
-  cgst          Decimal  @db.Decimal(10, 2)
-  sgst          Decimal  @db.Decimal(10, 2)
-  igst          Decimal  @default(0) @db.Decimal(10, 2)
-  totalAmount   Decimal  @map("total_amount") @db.Decimal(10, 2)
+  subtotal      Decimal 
+  discountAmount Decimal @default(0) @map("discount_amount")
+  taxableAmount Decimal  @map("taxable_amount")
+  cgst          Decimal 
+  sgst          Decimal 
+  igst          Decimal  @default(0)
+  totalAmount   Decimal  @map("total_amount")
   paymentMode   String   @map("payment_mode") // CASH, UPI, CREDIT, SPLIT
-  cashAmount    Decimal? @map("cash_amount") @db.Decimal(10, 2)
-  upiAmount     Decimal? @map("upi_amount") @db.Decimal(10, 2)
-  creditAmount  Decimal? @map("credit_amount") @db.Decimal(10, 2)
+  cashAmount    Decimal? @map("cash_amount")
+  upiAmount     Decimal? @map("upi_amount")
+  creditAmount  Decimal? @map("credit_amount")
   pdfUrl        String?  @map("pdf_url")
   status        String   @default("PAID") // PAID, CREDIT, CANCELLED
   notes         String?
@@ -184,13 +185,13 @@ model InvoiceItem {
   partName     String   @map("part_name")
   hsnCode      String?  @map("hsn_code")
   qty          Int
-  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
-  discount     Decimal  @default(0) @db.Decimal(10, 2)
-  taxableAmt   Decimal  @map("taxable_amt") @db.Decimal(10, 2)
-  gstRate      Decimal  @map("gst_rate") @db.Decimal(5, 2)
-  cgst         Decimal  @db.Decimal(10, 2)
-  sgst         Decimal  @db.Decimal(10, 2)
-  total        Decimal  @db.Decimal(10, 2)
+  unitPrice    Decimal  @map("unit_price")
+  discount     Decimal  @default(0)
+  taxableAmt   Decimal  @map("taxable_amt")
+  gstRate      Decimal  @map("gst_rate")
+  cgst         Decimal 
+  sgst         Decimal 
+  total        Decimal 
   invoice      Invoice  @relation(fields: [invoiceId], references: [invoiceId])
   inventory    ShopInventory @relation(fields: [inventoryId], references: [inventoryId])
 
@@ -205,8 +206,8 @@ model Party {
   gstin         String?
   address       String?
   type          String   @default("CUSTOMER") // CUSTOMER, SUPPLIER, BOTH
-  creditLimit   Decimal  @default(0) @map("credit_limit") @db.Decimal(10, 2)
-  outstanding   Decimal  @default(0) @db.Decimal(10, 2) // cached, recompute from movements
+  creditLimit   Decimal  @default(0) @map("credit_limit")
+  outstanding   Decimal  @default(0) // cached, recompute from movements
   notes         String?
   isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at")
@@ -223,9 +224,9 @@ model MarketplaceOrder {
   customerPhone  String   @map("customer_phone")
   customerName   String?  @map("customer_name")
   shopId         String   @map("shop_id")
-  subtotal       Decimal  @db.Decimal(10, 2)
-  deliveryFee    Decimal  @default(0) @map("delivery_fee") @db.Decimal(10, 2)
-  total          Decimal  @db.Decimal(10, 2)
+  subtotal       Decimal 
+  deliveryFee    Decimal  @default(0) @map("delivery_fee")
+  total          Decimal 
   deliveryAddress String? @map("delivery_address")
   status         String   @default("PENDING") // PENDING, CONFIRMED, PACKED, DISPATCHED, DELIVERED, CANCELLED
   razorpayOrderId String? @map("razorpay_order_id")
@@ -244,8 +245,8 @@ model MarketplaceOrderItem {
   inventoryId  String   @map("inventory_id")
   partName     String   @map("part_name")
   qty          Int
-  unitPrice    Decimal  @map("unit_price") @db.Decimal(10, 2)
-  total        Decimal  @db.Decimal(10, 2)
+  unitPrice    Decimal  @map("unit_price")
+  total        Decimal 
   order        MarketplaceOrder @relation(fields: [orderId], references: [orderId])
 
   @@map("marketplace_order_items")

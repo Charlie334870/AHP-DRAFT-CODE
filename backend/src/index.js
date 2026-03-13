@@ -4,7 +4,7 @@ config({ override: true });
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import authRoutes from './routes/auth.js';
+import authRoutes from './routes/auth-mock.js';
 import catalogRoutes from './routes/catalog.js';
 import inventoryRoutes from './routes/inventory.js';
 import billingRoutes from './routes/billing.js';
@@ -17,7 +17,12 @@ const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin: (origin, cb) => {
+    // Allow all localhost origins in development
+    if (!origin || /^http:\/\/localhost:\d+$/.test(origin)) return cb(null, true);
+    if (process.env.FRONTEND_URL && origin === process.env.FRONTEND_URL) return cb(null, true);
+    cb(new Error('Not allowed by CORS'));
+  },
   credentials: true,
 }));
 app.use(express.json({ limit: '10mb' }));

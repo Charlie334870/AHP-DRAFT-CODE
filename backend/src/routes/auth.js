@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
 import prisma from '../db/prisma.js';
 import { verifyFirebaseToken } from '../services/firebase.js';
 import { authenticate } from '../middleware/auth.js';
@@ -162,6 +163,83 @@ router.post('/firebase', async (req, res, next) => {
         shopId: user.shopId,
         shop: user.shop,
       },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/admin-login — email + password login for PLATFORM_ADMIN users
+router.post('/admin-login', async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        error: { code: 'MISSING_CREDENTIALS', message: 'Email and password are required' },
+      });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { email: email.toLowerCase().trim() },
+      include: { shop: true },
+    });
+
+    // Always run bcrypt compare to avoid timing attacks, even if user not found
+    const dummyHash = '$2a$12$invalidhashforc onstanttimecomparison000000000000000';
+    const hash = user?.passwordHash || dummyHash;
+    const valid = await bcrypt.compare(password, hash);
+
+    if (!user || user.role !== 'PLATFORM_ADMIN' || !valid || !user.passwordHash) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'INVALID_CREDENTIALS', message: 'Invalid email or password' },
+      });
+    }
+
+    if (!user.isActive) {
+      return res.status(403).json({
+        success: false,
+        error: { code: 'ACCOUNT_INACTIVE', message: 'Account is deactivated' },
+      });
+    }
+
+    await prisma.user.update({
+      where: { userId: user.userId },
+      data: { lastLoginAt: new Date() },
+    });
+
+    const { accessToken, refreshToken } = generateTokens(user.userId, user.shopId, user.role);
+
+    await prisma.refreshToken.create({
+      data: {
+        userId: user.userId,
+        token: refreshToken,
+        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      },
+    });
+
+    res.cookie(REFRESH_COOKIE_NAME, refreshToken, REFRESH_COOKIE_OPTIONS);
+
+    const userPayload = {
+      userId: user.userId,
+      phone: user.phone,
+      email: user.email,
+      name: user.name,
+      avatarUrl: user.avatarUrl,
+      role: user.role,
+      shopId: user.shopId,
+      shop: user.shop,
+    };
+
+    res.json({
+      success: true,
+      data: { accessToken, expiresIn: 28800, isNewUser: false, user: userPayload },
+      // BACKWARDS COMPAT
+      accessToken,
+      refreshToken,
+      isNewUser: false,
+      user: userPayload,
     });
   } catch (err) {
     next(err);

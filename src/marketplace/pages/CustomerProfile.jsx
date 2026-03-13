@@ -14,7 +14,7 @@ const S = {
 
 const FLOW = ["NEW", "ACCEPTED", "PACKED", "DISPATCHED", "DELIVERED"];
 
-export function CustomerProfile() {
+export function CustomerProfile({ onBack }) {
     const { orders, shops } = useStore();
 
     // Detect marketplace orders: they have an address field OR payment mentions Escrow/COD/Prepaid
@@ -28,6 +28,11 @@ export function CustomerProfile() {
 
     return (
         <div style={{ maxWidth: 800, margin: "0 auto", padding: "40px 20px" }}>
+            {onBack && (
+                <button onClick={onBack} style={{ background: "transparent", border: "none", color: T.t3, fontSize: 13, cursor: "pointer", marginBottom: 20, display: "flex", alignItems: "center", gap: 6 }}>
+                    ← Back to Marketplace
+                </button>
+            )}
             <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 32 }}>
                 <div style={{ width: 64, height: 64, borderRadius: "50%", background: T.amber, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 24 }}>🧔</div>
                 <div>

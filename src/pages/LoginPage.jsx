@@ -15,7 +15,7 @@ import { T, FONT } from "../theme.js";
  * DONE — redirect to ERP or Marketplace
  */
 
-const STEPS = { ROLE: "role", AUTH: "auth", OTP: "otp", PROFILE: "profile" };
+const STEPS = { ROLE: "role", AUTH: "auth", OTP: "otp", PROFILE: "profile", ADMIN: "admin" };
 
 // ─── Styles ────────────────────────────────────────────────────────────────
 
@@ -161,6 +161,8 @@ export default function LoginPage({ onLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [isNewUser, setIsNewUser] = useState(false);
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
   const [currentUser, setCurrentUser] = useState(null); // logged-in user (before profile setup)
 
   // Profile form
@@ -289,6 +291,29 @@ export default function LoginPage({ onLogin }) {
     setLoading(false);
   };
 
+  // ── Admin Login ──
+  const handleAdminLogin = async () => {
+    if (!adminEmail.trim()) { setError("Enter your email address"); return; }
+    if (!adminPassword) { setError("Enter your password"); return; }
+    setError(""); setLoading(true);
+    try {
+      const data = await api.post("/api/auth/admin-login", {
+        email: adminEmail.trim(),
+        password: adminPassword,
+      });
+      const userData = data?.data?.user || data?.user;
+      const accessToken = data?.data?.accessToken || data?.accessToken;
+      const refreshToken = data?.refreshToken;
+      if (!userData) throw new Error("Unexpected server response.");
+      setTokens(accessToken, refreshToken);
+      localStorage.setItem("as_user", JSON.stringify(userData));
+      onLogin(userData);
+    } catch (e) {
+      setError(e.data?.error?.message || e.message || "Invalid credentials.");
+    }
+    setLoading(false);
+  };
+
   // ── OTP input helpers ──
   const handleOtpChange = (i, v) => {
     if (!/^\d*$/.test(v)) return;
@@ -348,6 +373,15 @@ export default function LoginPage({ onLogin }) {
 
             <div style={{ textAlign: "center", fontSize: 13, color: T.t3 }}>
               Works for both sign in &amp; sign up
+            </div>
+
+            <div style={{ textAlign: "center", marginTop: 20, paddingTop: 16, borderTop: `1px solid ${T.border}` }}>
+              <button
+                style={{ background: "none", border: "none", color: T.t3, cursor: "pointer", fontSize: 12, fontFamily: FONT.ui }}
+                onClick={() => { setError(""); setStep(STEPS.ADMIN); }}
+              >
+                Platform Admin? Sign in here →
+              </button>
             </div>
           </div>
         );
@@ -515,6 +549,51 @@ export default function LoginPage({ onLogin }) {
           </div>
         );
 
+      // ── ADMIN: Email + password login ──
+      case STEPS.ADMIN:
+        return (
+          <div className="auth-card">
+            <button style={S.btnBack} onClick={() => { setStep(STEPS.ROLE); setError(""); setAdminEmail(""); setAdminPassword(""); }}>← Back</button>
+            <div style={S.stepLabel}>Platform Admin</div>
+            <div style={S.heading}>Admin Sign In</div>
+            <div style={S.sub}>Enter your admin credentials to access the platform dashboard.</div>
+
+            {error && <div style={S.error}>{error}</div>}
+
+            <label style={S.label}>Email address</label>
+            <input
+              className="auth-input"
+              style={{ ...S.inputBase, marginBottom: 16 }}
+              type="email"
+              placeholder="admin@autospace.in"
+              value={adminEmail}
+              onChange={e => setAdminEmail(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleAdminLogin()}
+              autoFocus
+            />
+
+            <label style={S.label}>Password</label>
+            <input
+              className="auth-input"
+              style={{ ...S.inputBase, marginBottom: 24 }}
+              type="password"
+              placeholder="••••••••"
+              value={adminPassword}
+              onChange={e => setAdminPassword(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleAdminLogin()}
+            />
+
+            <button
+              className="auth-btn-primary"
+              style={S.btnPrimary(loading || !adminEmail || !adminPassword)}
+              onClick={handleAdminLogin}
+              disabled={loading || !adminEmail || !adminPassword}
+            >
+              {loading ? "Signing in..." : "Sign In →"}
+            </button>
+          </div>
+        );
+
       default: return null;
     }
   };
@@ -553,8 +632,8 @@ export default function LoginPage({ onLogin }) {
         {/* ── Right auth panel ── */}
         <div style={S.right}>
           <div style={S.card}>
-            {/* Progress dots */}
-            <div style={{ display: "flex", gap: 6, marginBottom: 32 }}>
+            {/* Progress dots — hidden on admin step */}
+            <div style={{ display: "flex", gap: 6, marginBottom: 32, visibility: step === STEPS.ADMIN ? "hidden" : "visible" }}>
               {[STEPS.ROLE, STEPS.AUTH, STEPS.OTP, STEPS.PROFILE].map((s, i) => {
                 const stepOrder = [STEPS.ROLE, STEPS.AUTH, STEPS.OTP, STEPS.PROFILE];
                 const current = stepOrder.indexOf(step);

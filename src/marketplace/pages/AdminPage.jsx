@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { T, FONT } from "../../theme";
 import { useStore } from "../../store";
+import { ProfileDropdown } from "../../components/ProfileDropdown";
 import { GlobalCatalogPage } from "./GlobalCatalogPage";
 import { BrandCatalogPage } from "./BrandCatalogPage";
 
@@ -11,9 +13,15 @@ const ADMIN_TABS = [
     { key: "activity", icon: "📜", label: "Activity Log" },
 ];
 
-export function AdminPage({ onBack, onViewProduct }) {
+export function AdminPage({ onBack, onViewProduct, onLogout }) {
     const { auditLog, shops, products, movements, orders, resetAll } = useStore();
+    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState("catalog");
+
+    // Get current user from localStorage
+    const [currentUser] = useState(() => {
+        try { return JSON.parse(localStorage.getItem('as_user')); } catch { return null; }
+    });
 
     // Platform stats
     const totalShops = (shops || []).length;
@@ -54,7 +62,7 @@ export function AdminPage({ onBack, onViewProduct }) {
                         </div>
 
                         {/* Quick Platform Stats */}
-                        <div style={{ display: "flex", gap: 16 }}>
+                        <div style={{ display: "flex", gap: 16, alignItems: "center" }}>
                             {[
                                 { label: "Shops", value: totalShops, color: T.sky },
                                 { label: "Products", value: totalProducts, color: T.emerald },
@@ -69,6 +77,8 @@ export function AdminPage({ onBack, onViewProduct }) {
                                     <div style={{ fontSize: 9, fontWeight: 700, color: T.t3, textTransform: "uppercase", letterSpacing: "0.06em" }}>{s.label}</div>
                                 </div>
                             ))}
+                            <div style={{ width: 1, height: 40, background: T.border, margin: "0 8px" }} />
+                            <ProfileDropdown user={currentUser} onLogout={onLogout} />
                         </div>
                     </div>
 

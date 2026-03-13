@@ -114,7 +114,7 @@ export function MarketplaceHome() {
         </div>
       </div>
 
-      {page === "profile" && <CustomerProfile />}
+      {page === "profile" && <CustomerProfile onBack={() => setPage("home")} />}
       {page === "pdp" && <ProductDetailsPage productId={pdpProductId} onBack={() => setPage("home")} />}
       {page === "home" && (
         <div style={{ maxWidth: 1200, margin: "0 auto", padding: "40px 24px" }}>
